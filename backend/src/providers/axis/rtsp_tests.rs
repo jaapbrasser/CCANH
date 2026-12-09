@@ -34,7 +34,7 @@ const SDP: &str = include_str!(concat!(
 ));
 const CLIP: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../assets/demo/testsrc2-grid.h264"
+    "/../assets/demo/gate-grid.h264"
 ));
 
 fn md5_hex(s: &str) -> String {

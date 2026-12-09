@@ -1,64 +1,128 @@
 [
   {
-    "pattern": "testsrc2",
+    "scene": "sts-crane",
     "profile": "main",
-    "file": "testsrc2-main.h264",
+    "file": "sts-crane-main.h264",
     "width": 1280,
     "height": 720,
     "fps": 25
   },
   {
-    "pattern": "testsrc2",
+    "scene": "sts-crane",
     "profile": "grid",
-    "file": "testsrc2-grid.h264",
+    "file": "sts-crane-grid.h264",
     "width": 640,
     "height": 360,
     "fps": 15
   },
   {
-    "pattern": "mandelbrot",
+    "scene": "yard-rtg",
     "profile": "main",
-    "file": "mandelbrot-main.h264",
+    "file": "yard-rtg-main.h264",
     "width": 1280,
     "height": 720,
     "fps": 25
   },
   {
-    "pattern": "mandelbrot",
+    "scene": "yard-rtg",
     "profile": "grid",
-    "file": "mandelbrot-grid.h264",
+    "file": "yard-rtg-grid.h264",
     "width": 640,
     "height": 360,
     "fps": 15
   },
   {
-    "pattern": "gradients",
+    "scene": "straddle",
     "profile": "main",
-    "file": "gradients-main.h264",
+    "file": "straddle-main.h264",
     "width": 1280,
     "height": 720,
     "fps": 25
   },
   {
-    "pattern": "gradients",
+    "scene": "straddle",
     "profile": "grid",
-    "file": "gradients-grid.h264",
+    "file": "straddle-grid.h264",
     "width": 640,
     "height": 360,
     "fps": 15
   },
   {
-    "pattern": "bars",
+    "scene": "gate",
     "profile": "main",
-    "file": "bars-main.h264",
+    "file": "gate-main.h264",
     "width": 1280,
     "height": 720,
     "fps": 25
   },
   {
-    "pattern": "bars",
+    "scene": "gate",
     "profile": "grid",
-    "file": "bars-grid.h264",
+    "file": "gate-grid.h264",
+    "width": 640,
+    "height": 360,
+    "fps": 15
+  },
+  {
+    "scene": "harbour-sea",
+    "profile": "main",
+    "file": "harbour-sea-main.h264",
+    "width": 1280,
+    "height": 720,
+    "fps": 25
+  },
+  {
+    "scene": "harbour-sea",
+    "profile": "grid",
+    "file": "harbour-sea-grid.h264",
+    "width": 640,
+    "height": 360,
+    "fps": 15
+  },
+  {
+    "scene": "quay-night",
+    "profile": "main",
+    "file": "quay-night-main.h264",
+    "width": 1280,
+    "height": 720,
+    "fps": 25
+  },
+  {
+    "scene": "quay-night",
+    "profile": "grid",
+    "file": "quay-night-grid.h264",
+    "width": 640,
+    "height": 360,
+    "fps": 15
+  },
+  {
+    "scene": "rail",
+    "profile": "main",
+    "file": "rail-main.h264",
+    "width": 1280,
+    "height": 720,
+    "fps": 25
+  },
+  {
+    "scene": "rail",
+    "profile": "grid",
+    "file": "rail-grid.h264",
+    "width": 640,
+    "height": 360,
+    "fps": 15
+  },
+  {
+    "scene": "perimeter",
+    "profile": "main",
+    "file": "perimeter-main.h264",
+    "width": 1280,
+    "height": 720,
+    "fps": 25
+  },
+  {
+    "scene": "perimeter",
+    "profile": "grid",
+    "file": "perimeter-grid.h264",
     "width": 640,
     "height": 360,
     "fps": 15

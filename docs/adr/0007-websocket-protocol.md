@@ -46,6 +46,7 @@ Server → client:
 | `hello` | `username`, `role`, `heartbeat_secs` | right after connecting |
 | `subscribed` | `topics` (full active set) | after each (un)subscribe |
 | `camera_status` | `camera_id`, `status` | after each status check (topic `camera_status`) |
+| `ptz_view` | `camera_id`, `view` (pan, tilt, zoom and their speeds) | demo mode only: a simulated PTZ camera started, changed or stopped moving (topic `camera_status`, 0.5.0, ADR 0015) |
 | `camera_changed` | `camera` (summary) | camera added/edited/identity refreshed (topic `cameras`) |
 | `camera_deleted` | `camera_id` | camera removed (topic `cameras`) |
 | `task_updated` | `task` | task created, progressed or finished (topic `tasks`; own tasks only, admins see all) |

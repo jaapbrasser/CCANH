@@ -99,7 +99,8 @@ backend/
   src/events/          typed broadcast event bus
   src/demo/            demo seeding and demo.db reset
   src/supervisor.rs    restart background services with backoff; health
-  src/ptz.rs           interactive PTZ: move/stop, watchdog, rate limit (ADR 0013)
+  src/ptz.rs           interactive PTZ: move/stop, watchdog, rate limit (ADR 0013),
+                       announces demo PTZ views (ADR 0015)
   src/retention.rs     daily cleanup of history, tasks/scans and (opt-in) audit
   src/settings/        admin-editable runtime settings (watch channel, DB overrides)
   src/tasks/           background task manager (persisted, cancellable, `tasks` topic)
@@ -118,7 +119,8 @@ backend/
   migrations/          sqlx migrations (embedded)
   tests/               in-process integration tests (common/ = helpers)
 .sqlx/                 SQLx offline query cache (committed)
-assets/demo/           bundled H.264 demo clips (embedded; scripts/gen-demo-clips.ps1)
+assets/demo/           bundled H.264 demo clips (embedded; scripts/gen-demo-clips.ps1,
+                       scenes in scripts/demo-scenes/)
 frontend/e2e/          Playwright specs (run against the release binary)
 frontend/src/          App (routes), pages/, components/, auth/ (guards),
                        streaming/ (shared media sockets, MSE player),
@@ -226,6 +228,13 @@ docs/                  SPEC.md, adr/, development.md, dependencies.md
   `CameraSummary.ptz` comes from stored capabilities (group `ptz`).
 - Demo restart state is global per host (`RESTARTING` in demo/mod.rs): tests
   that restart must use hosts no other test uses (e.g. 203.0.113.x).
+- Demo video is eight SVG scenes (`scripts/demo-scenes/scenes.mjs`, 8 s
+  loops) rendered by `scripts/gen-demo-clips.ps1` (needs `npm ci` in
+  `frontend/` and ffmpeg). Fleet cameras pick a scene in `catalog::scene`.
+- Demo PTZ (ADR 0015): the DemoProvider keeps a `PtzView` per host (global,
+  like `RESTARTING`; tests that move must use their own host); `ptz_view`
+  events/`GET .../ptz/view` drive a CSS crop in `LivePlayer`. Real cameras
+  return `None`. `LivePlayer` needs a QueryClient in tests (`renderWithQuery`).
 - AXIS RTSP tests use the in-process fake server in
   `providers/axis/rtsp_tests.rs` (`FakeCamera::start_with`); the AXIS contract
   suite needs it too, since `open_stream` really connects.

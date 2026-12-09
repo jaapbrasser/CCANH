@@ -20,7 +20,7 @@ use self::catalog::Scenario;
 use self::models::{ModelKey, ALL_MODELS};
 use super::{
     CameraCapabilities, CameraProvider, CameraStatus, DeviceInfo, MediaSource, NetworkInfo,
-    ProbeResult, ProviderError, ProviderTarget, PtzMove, StreamProfile, StreamProfileId,
+    ProbeResult, ProviderError, ProviderTarget, PtzMove, PtzView, StreamProfile, StreamProfileId,
     VideoCodec,
 };
 
@@ -34,6 +34,29 @@ pub const RESTART_DOWNTIME: Duration = Duration::from_secs(20);
 /// the API each create their own provider for a camera.
 static RESTARTING: LazyLock<Mutex<HashMap<String, Instant>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Where each demo PTZ camera looks, by host, and since when that view (with
+/// its speeds) holds. Shared for the same reason as [`RESTARTING`].
+static VIEWS: LazyLock<Mutex<HashMap<String, (PtzView, Instant)>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn current_view(host: &str) -> PtzView {
+    let views = VIEWS.lock().unwrap_or_else(|e| e.into_inner());
+    views.get(host).map_or(PtzView::HOME, |(view, since)| {
+        view.advanced(since.elapsed().as_secs_f64())
+    })
+}
+
+fn set_view_moving(host: &str, mv: PtzMove) -> PtzView {
+    let mut views = VIEWS.lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    let here = views.get(host).map_or(PtzView::HOME, |(view, since)| {
+        view.advanced(now.duration_since(*since).as_secs_f64())
+    });
+    let next = here.moving(mv);
+    views.insert(host.to_owned(), (next, now));
+    next
+}
 
 fn restarting(host: &str) -> bool {
     let mut map = RESTARTING.lock().unwrap_or_else(|e| e.into_inner());
@@ -274,13 +297,22 @@ impl CameraProvider for DemoProvider {
         Ok(())
     }
 
-    async fn ptz_move(&self, _mv: PtzMove) -> Result<(), ProviderError> {
-        // Accepted by the PTZ model; the demo clips don't actually move.
+    async fn ptz_move(&self, mv: PtzMove) -> Result<(), ProviderError> {
+        // The clip itself doesn't move: the camera keeps a virtual view that
+        // the UI applies to the picture (ADR 0015).
         self.request_as(true).await?;
         if !self.model.profile().supports("ptz.control") {
             return Err(ProviderError::unsupported("pan/tilt/zoom"));
         }
+        set_view_moving(&self.host, mv);
         Ok(())
+    }
+
+    fn ptz_view(&self) -> Option<PtzView> {
+        self.model
+            .profile()
+            .supports("ptz.control")
+            .then(|| current_view(&self.host))
     }
 
     async fn open_stream(
@@ -307,8 +339,12 @@ impl CameraProvider for DemoProvider {
                 "live view of H.265/MJPEG profiles (only H.264 is supported)",
             ));
         }
-        let pattern = usize::try_from(self.seed % 4).unwrap_or(0);
-        let clip = crate::streaming::demo::clip(pattern, &sp.id.0)
+        // Fleet cameras show their own scene; others one chosen by host.
+        let scenes = crate::streaming::demo::SCENES;
+        let scene = catalog::scene(&self.host).unwrap_or_else(|| {
+            scenes[usize::try_from(self.seed % scenes.len() as u64).unwrap_or(0)]
+        });
+        let clip = crate::streaming::demo::clip(scene, &sp.id.0)
             .ok_or_else(|| ProviderError::Internal("demo clip missing".into()))?;
         Ok(Box::new(crate::streaming::demo::DemoMediaSource::new(
             clip, cancel,
@@ -320,6 +356,48 @@ impl CameraProvider for DemoProvider {
 mod tests {
     use super::*;
     use crate::providers::ErrorCategory;
+
+    #[test]
+    fn views_move_at_the_commanded_speed_within_limits() {
+        let v = PtzView::HOME.moving(PtzMove {
+            pan: 100,
+            tilt: -50,
+            zoom: 100,
+        });
+        assert_eq!((v.pan_speed, v.tilt_speed, v.zoom_speed), (0.5, -0.25, 1.0));
+        let later = v.advanced(1.0);
+        assert!((later.pan - 0.5).abs() < 1e-9 && (later.tilt + 0.25).abs() < 1e-9);
+        let far = v.advanced(100.0);
+        assert_eq!(
+            (far.pan, far.tilt, far.zoom),
+            (1.0, -1.0, PtzView::MAX_ZOOM)
+        );
+        let stopped = far.moving(PtzMove::STOP);
+        assert_eq!(stopped.advanced(5.0).pan, 1.0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_demo_ptz_camera_keeps_its_view_between_providers() {
+        // A host no other test moves (views are global per host).
+        let host = "203.0.113.71";
+        let make = || DemoProvider::new(host, None, ModelKey::PtzQ6135, Scenario::Healthy, 7);
+        assert_eq!(make().ptz_view(), Some(PtzView::HOME));
+        make()
+            .ptz_move(PtzMove {
+                pan: -100,
+                tilt: 0,
+                zoom: 0,
+            })
+            .await
+            .unwrap();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        make().ptz_move(PtzMove::STOP).await.unwrap();
+        let v = make().ptz_view().unwrap();
+        assert!((v.pan + 0.5).abs() < 0.05, "{v:?}");
+        assert_eq!(v.pan_speed, 0.0);
+        let fixed = DemoProvider::new(host, None, ModelKey::BoxQ1656, Scenario::Healthy, 7);
+        assert_eq!(fixed.ptz_view(), None, "no PTZ, no view");
+    }
 
     fn provider(host: &str) -> DemoProvider {
         DemoProvider::for_target(&ProviderTarget::simple(host, 443, true))

@@ -655,3 +655,83 @@ async fn ptz_moves_dashboard_cameras_and_audits_each_gesture_once() {
     )
     .await;
 }
+
+#[tokio::test]
+async fn demo_ptz_cameras_report_a_view_that_moves_and_is_announced() {
+    let app = TestApp::with_config(demo_config()).await;
+    let (_, admin) = app.signed_in("admin", Role::Admin).await;
+    // The entrance PTZ camera; no other test here moves it (views are per host).
+    let add = |host: &'static str| {
+        let (app, admin) = (&app, &admin);
+        async move {
+            let id = app
+                .send(
+                    req(Method::POST, "/api/v1/cameras")
+                        .cookie(admin)
+                        .json(json!({ "host": host })),
+                )
+                .await
+                .json()["id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            app.send(req(Method::POST, &format!("/api/v1/cameras/{id}/refresh")).cookie(admin))
+                .await;
+            id
+        }
+    };
+    let ptz = add("198.51.100.33").await;
+    let fixed = add("198.51.100.25").await;
+    let view = |id: String| {
+        let (app, admin) = (&app, &admin);
+        async move {
+            let r = app
+                .send(req(Method::GET, &format!("/api/v1/cameras/{id}/ptz/view")).cookie(admin))
+                .await;
+            assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+            r.json()["view"].clone()
+        }
+    };
+    assert_eq!(
+        view(fixed).await,
+        serde_json::Value::Null,
+        "no PTZ, no view"
+    );
+    let home = view(ptz.clone()).await;
+    assert_eq!(home["zoom"], 1.6);
+    assert_eq!(home["pan_speed"], 0.0);
+
+    let mut events = app.state.events.subscribe();
+    let r = app
+        .send(
+            req(Method::POST, &format!("/api/v1/cameras/{ptz}/ptz"))
+                .cookie(&admin)
+                .json(json!({ "pan": 100, "tilt": 0, "zoom": 0 })),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let announced = tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            if let Ok(Event::PtzView { camera_id, view }) = events.recv().await {
+                if camera_id.to_string() == ptz {
+                    return view;
+                }
+            }
+        }
+    })
+    .await
+    .expect("a ptz_view event");
+    assert_eq!(announced.pan_speed, 0.5);
+
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    app.send(
+        req(Method::POST, &format!("/api/v1/cameras/{ptz}/ptz"))
+            .cookie(&admin)
+            .json(json!({ "pan": 0, "tilt": 0, "zoom": 0 })),
+    )
+    .await;
+    let stopped = view(ptz).await;
+    assert_eq!(stopped["pan_speed"], 0.0);
+    let pan = stopped["pan"].as_f64().unwrap();
+    assert!(pan > 0.05 && pan < 1.0, "panned right a little: {pan}");
+}

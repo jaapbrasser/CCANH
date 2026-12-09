@@ -7,6 +7,7 @@ import { applyFound, applyProgress, discoveryKeys } from "./discovery";
 import { orgKeys } from "./organization";
 import { streamsKey } from "./streams";
 import { showToast } from "../components/toasts";
+import { clearPtzViews, setPtzView } from "../streaming/ptzView";
 import type { components } from "./schema";
 
 export type ServerMessage = components["schemas"]["WsServerMessage"];
@@ -90,6 +91,9 @@ export function applyLiveMessage(qc: QueryClient, msg: ServerMessage, myId?: str
       }
       break;
     }
+    case "ptz_view":
+      setPtzView(msg.camera_id, msg.view);
+      break;
     case "camera_changed":
       qc.invalidateQueries({ queryKey: cameraKeys.lists() });
       qc.invalidateQueries({ queryKey: cameraKeys.detail(msg.camera.id) });
@@ -125,6 +129,8 @@ export function applyLiveMessage(qc: QueryClient, msg: ServerMessage, myId?: str
       qc.setQueryData(streamsKey, msg.streams);
       break;
     case "resync":
+      clearPtzViews();
+      qc.invalidateQueries({ queryKey: ["ptz-view"] });
       qc.invalidateQueries({ queryKey: cameraKeys.all });
       qc.invalidateQueries({ queryKey: taskKeys.all });
       break;

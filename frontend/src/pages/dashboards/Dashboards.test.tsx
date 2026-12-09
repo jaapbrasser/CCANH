@@ -1,11 +1,11 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { CameraSummary } from "../../api/cameras";
 import { fitTiles, moveTile, type Dashboard } from "../../api/dashboards";
 import { LivePlayer } from "../../components/LivePlayer";
 import { PAUSE_DELAY_MS } from "../../streaming/visibility";
-import { renderApp } from "../../test/render";
+import { renderApp, renderWithQuery } from "../../test/render";
 import { VIEWER, problem, server, signedInAs } from "../../test/server";
 
 const NOW = new Date().toISOString();
@@ -283,7 +283,7 @@ describe("pausing hidden players", () => {
 
   it("pauses after a delay while the tab is hidden and resumes when shown", () => {
     vi.useFakeTimers();
-    render(<LivePlayer cameraId={A} label="Hook 1" pauseWhenHidden />);
+    renderWithQuery(<LivePlayer cameraId={A} label="Hook 1" pauseWhenHidden />);
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"));
