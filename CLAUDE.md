@@ -22,9 +22,12 @@ issues #23–#26: settings cog with a sidebar, user menu, favorites from the
 camera selection, discovery under Cameras; ADR 0012), and Phase 12 (0.4.0,
 milestone "Phase 12: site feedback", issues #28–#35: wide dialogs, blue/teal
 theme, 2×2/3×3 dashboards only, PTZ controls, top-bar camera count, camera
-restart, "Cranes" filter label, tags removed; ADR 0013). Backlog: #36 (PoE
-power cycle, admin only). Next: gather feedback from the 0.4.0 site test as
-issues; review the §18 answers with the owner. Don't build ahead of the current phase,
+restart, "Cranes" filter label, tags removed; ADR 0013), and Phase 13 (0.5.0,
+milestone "Phase 13", issues #39–#42: cookie/serde_json advisories, clickable
+camera addresses, `cranedemo.exe` one-click demo with ADR 0014, low-poly
+demo scenes with simulated PTZ, ADR 0015). Backlog: #36 (PoE power cycle,
+admin only). Next: gather feedback from the 0.5.0 site test as issues; review
+the §18 answers with the owner. Don't build ahead of the current phase,
 and post a plan before starting one.
 
 ## Commands

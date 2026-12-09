@@ -57,7 +57,7 @@
 <body>
 <main>
 <h1>CCANH site test plan</h1>
-<p class="muted">Crane Camera Automated Navigation Hub <b>0.4.0</b>: offline deployment and acceptance test on a restricted-network Windows 11 machine. Sections 5b, 5c and 5d cover what changed in 0.2.0, 0.3.0 and 0.4.0 (site feedback). Since 0.3.0 the admin pages are behind the <b>⚙ Settings</b> cog (top right); "⚙ Settings → Users" means: click the cog, then Users in the sidebar. Sign out and Account are in the menu on your name.
+<p class="muted">Crane Camera Automated Navigation Hub <b>0.5.0</b>: offline deployment and acceptance test on a restricted-network Windows 11 machine. Sections 5b to 5e cover what changed in 0.2.0, 0.3.0, 0.4.0 and 0.5.0. Since 0.3.0 the admin pages are behind the <b>⚙ Settings</b> cog (top right); "⚙ Settings → Users" means: click the cog, then Users in the sidebar. Sign out and Account are in the menu on your name.
 Results are saved in this browser as you go; use <b>Export results (CSV)</b> to keep them, and <b>Print</b> for paper.</p>
 
 <div class="toolbar">
@@ -126,9 +126,9 @@ const PLAN = [
     steps: ["<code>Test-NetConnection 1.1.1.1 -Port 443</code> and <code>Resolve-DnsName www.microsoft.com</code>"],
     expected: "Both fail (as expected on the restricted network). This documents that everything below works offline." },
   { id: "PRE-06", title: "Upgrade from the previous version with the diff package (instead of the full zip)",
-    steps: ["Copy <code>ccanh-offline-0.4.0-diff-from-0.3.0.zip</code> and its <code>.sha256</code>; check the hash; <code>Unblock-File</code>; extract.",
-            "<code>powershell -ExecutionPolicy Bypass -File .\\Apply-Diff.ps1 -Base C:\\path\\to\\ccanh-offline-0.3.0</code>"],
-    expected: "Reports the base folder checked, then 'OK: … identical to the full ccanh-offline-0.4.0 package'. The 0.3.0 folder is unchanged. Continue with the new folder. (Portable-only: copying <code>files\\portable\\crane.exe</code> over the old exe is enough.)" },
+    steps: ["Copy <code>ccanh-offline-0.5.0-diff-from-0.4.1.zip</code> and its <code>.sha256</code>; check the hash; <code>Unblock-File</code>; extract.",
+            "<code>powershell -ExecutionPolicy Bypass -File .\\Apply-Diff.ps1 -Base C:\\path\\to\\ccanh-offline-0.4.1</code>"],
+    expected: "Reports the base folder checked, then 'OK: … identical to the full ccanh-offline-0.5.0 package'. The 0.4.1 folder is unchanged. Continue with the new folder. (Portable-only: copying <code>files\\portable\\crane.exe</code> over the old exe is enough.)" },
   { id: "PRE-05", title: "Zero-dependency proof: portable program runs",
     steps: ["<code>.\\portable\\crane.exe --version</code>", "<code>.\\portable\\crane.exe --help</code>"],
     expected: "Prints the version and options. No 'VCRUNTIME140.dll was not found' or similar error (the C runtime is built in)." },
@@ -177,21 +177,21 @@ const PLAN = [
  ]},
  { id: "DEMO", title: "5. Demo mode tour (no cameras needed)", cases: [
   { id: "DEMO-01", title: "Start demo mode alongside the service",
-    steps: ["In an administrator PowerShell: <code>.\\portable\\crane.exe --demo --data-dir C:\\ccanh-demo --port 8081</code> (leave the window open).",
-            "Edge: <code>http://127.0.0.1:8081</code>, sign in as <code>admin</code> / <code>crane-demo-admin</code>."],
-    expected: "Blue DEMO MODE banner. 24 simulated cameras; no network access to cameras is attempted." },
+    steps: ["With the CCANH service running, double-click <code>cranedemo.exe</code> in the package folder (leave its window open).",
+            "Sign in as <code>admin</code> / <code>crane-demo-admin</code> in the browser window that opens."],
+    expected: "The browser opens by itself at <code>http://127.0.0.1:8081/</code> (8080 belongs to the service). Blue DEMO MODE banner. 24 simulated cameras; no network access to cameras is attempted. (By hand instead: <code>.\\portable\\crane.exe --demo --data-dir C:\\ccanh-demo --port 8081</code>.)" },
   { id: "DEMO-02", title: "Live status and failure scenarios", steps: ["Cameras page: watch for 2 minutes."],
     expected: "Most cameras online; 'A Yard – Rail Spur' and 'B Perimeter – Fence West' offline; 'B Loading – Dock 3' flips every ~45 s without reloading; 'B Storage – Aisle 4' shows an authentication problem." },
   { id: "DEMO-03", crit: true, title: "Live video plays in Edge", steps: ["Open 'A1 Crane 1 – Hook'."],
-    expected: "A moving test pattern plays within ~2 s. (Confirms Edge on this machine decodes the H.264 video.)" },
+    expected: "A harbour scene (a crane moving a container between a ship and a truck) plays within ~2 s. (Confirms Edge on this machine decodes the H.264 video.)" },
   { id: "DEMO-04", crit: true, title: "Dashboard rearranging doesn't restart streams",
     steps: ["Dashboards → 'Site A cranes' (8 tiles playing).", "In a second tab open Streams; note the 'Startup' and viewer columns.",
             "Back on the dashboard, drag one tile's title bar onto another tile.", "Check Streams again."],
     expected: "Tiles swap and keep playing. Streams still shows 8 connections, reconnects 0, no stream restarted." },
   { id: "DEMO-05", title: "Discovery simulation", steps: ["Cameras → Discover cameras → ranges <code>192.0.2.0/24</code> → Start scan."],
     expected: "Results appear while scanning; finishes with 17 AXIS devices: 11 'Already registered', 6 'New'. Register one → it appears under Cameras." },
-  { id: "DEMO-06", title: "Stop demo mode", steps: ["Press Ctrl+C in the demo window."],
-    expected: "Logs 'shutdown complete' within a few seconds. Restarting resets the demo data. Delete <code>C:\\ccanh-demo</code> when done." },
+  { id: "DEMO-06", title: "Stop demo mode", steps: ["Close the cranedemo window (or press Ctrl+C in it)."],
+    expected: "The demo stops within a few seconds; the browser tab can't reach it any more. Starting it again resets the demo data (kept in <code>%LOCALAPPDATA%\\CCANH\\demo</code>). The service is unaffected." },
  ]},
  { id: "NEW", title: "5b. New in 0.2.0 (site feedback, demo mode is enough)", cases: [
   { id: "NEW-01", title: "Tab titles and icon (#20, #21)",
@@ -271,7 +271,7 @@ const PLAN = [
     steps: ["As viewer1: open a camera's page → Restart camera → read the confirmation → Restart camera.", "On a dashboard, make a tile's camera offline (demo: 'A Yard – Rail Spur' on a dashboard) and use its ⟳ button.", "⚙ Settings → Audit log (as admin), action <code>camera.restart</code>."],
     expected: "A confirmation first. Then a toast that the camera accepted the restart; it goes offline and comes back by itself (demo: about 20 s; real cameras a few minutes). Restarting an unreachable camera fails with a clear message. The audit log has one entry per restart with the user, the camera and success/failure." },
   { id: "V04-08", crit: true, title: "Move cameras from the dashboard (#31)",
-    steps: ["Needs PTZ cameras on site (demo mode accepts the commands, but the demo video doesn't move).", "Put two or more PTZ cameras (and a fixed one) on a dashboard. Use the pad to the right of the grid: hold ◀, release; hold +, release. Try the Speed setting.", "Close the tab while holding a button (or pull the network cable of the client PC)."],
+    steps: ["Needs PTZ cameras on site (in demo mode the picture moves too since 0.5.0, see V05-04).", "Put two or more PTZ cameras (and a fixed one) on a dashboard. Use the pad to the right of the grid: hold ◀, release; hold +, release. Try the Speed setting.", "Close the tab while holding a button (or pull the network cable of the client PC)."],
     expected: "The pad says how many PTZ cameras it moves and sits beside the video, never over it. All PTZ cameras move together while the button is held and stop on release; the fixed camera is untouched. When the browser disappears mid-move, the cameras stop by themselves within about 2 s." },
   { id: "V04-09", crit: true, title: "Move a single camera (#31)",
     steps: ["Open a PTZ camera's page, and expand its tile on a dashboard (⤢)."],
@@ -279,6 +279,20 @@ const PLAN = [
   { id: "V04-10", crit: true, title: "Camera moves are audited (#31)",
     steps: ["As viewer1 hold a direction for a few seconds, release. As admin: ⚙ Settings → Audit log, action <code>camera.ptz</code>."],
     expected: "One entry per press (holding doesn't add entries) with the user, the cameras and the action, e.g. 'pan left'." },
+ ]},
+ { id: "V05", title: "5e. New in 0.5.0: one-click demo, demo scenes, camera links (demo mode is enough except where noted)", cases: [
+  { id: "V05-01", crit: true, title: "Camera addresses open the camera's web page (#40)",
+    steps: ["Cameras list: click a camera's address (e.g. <code>192.0.2.11:443</code>).", "Also on a camera's page (Connection → Address), an expanded dashboard tile (⤢) and Dashboards → '+ Add camera'.", "On site: click the address of a real camera."],
+    expected: "Each address is a link; it opens in a new tab and the camera row, tile or picker doesn't react to the click. Demo addresses lead nowhere (documentation addresses). A real camera's own web interface opens and asks for its own login; a self-signed HTTPS camera shows the browser's certificate warning first (expected)." },
+  { id: "V05-02", crit: true, title: "cranedemo.exe: one-click demo (#42)",
+    steps: ["Copy <code>cranedemo.exe</code> on its own to another folder (or a laptop without CCANH) and double-click it.", "Double-click it again while it runs.", "Right-click → Properties → Details."],
+    expected: "A console window shows the address and the demo accounts, and the default browser opens at the demo by itself. The second start opens the browser at the running demo instead of starting another. Properties: 'CCANH Demo', company Optitrion, version 0.5.0, the CCANH icon. Nothing else is needed next to the exe." },
+  { id: "V05-03", title: "Installer offers the demo (#42)",
+    steps: ["Run the installer; on the tasks page tick 'Add the CCANH Demo'.", "Start menu → CCANH → CCANH Demo."],
+    expected: "The option is unticked by default. When ticked, <code>cranedemo.exe</code> is installed next to <code>crane.exe</code> and the Start menu entry starts it (alongside the service, on the next free port)." },
+  { id: "V05-04", crit: true, title: "Demo scenes and demo PTZ (#41)",
+    steps: ["Demo mode: Dashboards → 'Site A cranes', then 'Gates and docks'; look at the cameras on the Cameras pages of Site B.", "On 'Site A cranes', hold ▶ on the pad for 2 s, release; hold + for 2 s, release. Open 'A1 Crane 1 – Hook' in a second tab.", "Restart cranedemo."],
+    expected: "Instead of test patterns, eight harbour scenes, each fitting the camera's name: ship-to-shore crane, container yard with a gantry crane, straddle carriers, gate lane with a barrier, harbour entrance at sunset, quay at night, rail terminal, perimeter fence. They loop without a visible jump. The two hook cameras start zoomed in; holding ▶ pans the picture smoothly to the right and + zooms in; on release it stays there, also in the second tab. Fixed cameras don't change. After a restart the view is back at the start." },
  ]},
  { id: "CAM", title: "6. Cameras", needs: "AXIS cameras on the network", cases: [
   { id: "CAM-01", title: "Shared credential set", steps: ["⚙ Settings → Credentials → New set: name 'Site default', a camera username and password (a Viewer account is enough for monitoring and video)."],
@@ -466,7 +480,7 @@ const ENV_FIELDS = [
   ["network", "Camera subnet(s) (keep on site)"], ["browsers", "Other client PCs used"],
 ];
 
-const KEY = "ccanh-test-plan-0.4.0"; // per version: 0.1.0 results stay separate
+const KEY = "ccanh-test-plan-0.5.0"; // per version: 0.1.0 results stay separate
 let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { state = {}; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private window: results not kept */ } updateCounts(); }
