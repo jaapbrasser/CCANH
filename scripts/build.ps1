@@ -5,7 +5,7 @@
 .DESCRIPTION
     1. npm ci && npm run build in frontend/ (produces frontend/dist)
     2. cargo build --release, which embeds frontend/dist via rust-embed
-    Output: target/release/crane(.exe)
+    Output: target/release/crane(.exe) and target/release/cranedemo(.exe)
 .PARAMETER SkipFrontend
     Reuse an existing frontend/dist instead of rebuilding it.
 #>
@@ -33,6 +33,8 @@ try {
     cargo build --release -p crane
 } finally { Pop-Location }
 
-$exe = if ($IsWindows) { 'crane.exe' } else { 'crane' }
-$out = Join-Path $root "target/release/$exe"
-Write-Host "Built $out ($([math]::Round((Get-Item $out).Length / 1MB, 1)) MB)"
+$ext = if ($IsWindows) { '.exe' } else { '' }
+foreach ($name in 'crane', 'cranedemo') {
+    $out = Join-Path $root "target/release/$name$ext"
+    Write-Host "Built $out ($([math]::Round((Get-Item $out).Length / 1MB, 1)) MB)"
+}

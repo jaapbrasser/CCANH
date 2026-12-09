@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { attachPlayer, mseSupported } from "../streaming/player";
 import { streams, type StreamState } from "../streaming/registry";
 import { usePausedWhenHidden } from "../streaming/visibility";
+import { advance, isMoving, usePtzView, viewTransform } from "../streaming/ptzView";
 
 const OVERLAY: Partial<Record<StreamState | "unsupported", string>> = {
   connecting: "Connecting…",
@@ -53,6 +54,29 @@ export function LivePlayer({
     });
   }, [cameraId, profile, purpose, attempt, supported, paused]);
 
+  // Demo PTZ cameras: crop and scale the picture to the simulated view,
+  // animating while it moves (ADR 0015). Styles are set directly, so the
+  // animation doesn't re-render React.
+  const ptz = usePtzView(cameraId);
+  useEffect(() => {
+    const el = video.current;
+    if (!el) return;
+    if (!ptz) {
+      el.style.transform = "";
+      return;
+    }
+    const apply = () => {
+      el.style.transform = viewTransform(advance(ptz.view, (performance.now() - ptz.at) / 1000));
+    };
+    apply();
+    if (!isMoving(ptz.view)) return;
+    let frame = requestAnimationFrame(function tick() {
+      apply();
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ptz]);
+
   const overlay = paused
     ? "Paused while not visible"
     : state === "running" || state === "draining"
@@ -62,7 +86,9 @@ export function LivePlayer({
 
   return (
     <div ref={box} className={`relative w-full overflow-hidden rounded bg-black ${fill ? "h-full" : "aspect-video"}`}>
-      <video ref={video} aria-label={`Live video: ${label}`} className="h-full w-full object-contain" muted playsInline autoPlay />
+      <video ref={video} aria-label={`Live video: ${label}`} className={`h-full w-full ${ptz ? "object-cover" : "object-contain"}`}
+        data-ptz-view={ptz ? "demo" : undefined}
+        muted playsInline autoPlay />
       {overlay && (
         <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 p-4 text-center text-sm text-slate-200">
           <span className="font-medium">{overlay}</span>

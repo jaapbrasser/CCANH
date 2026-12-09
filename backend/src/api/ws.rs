@@ -32,6 +32,7 @@ use crate::auth::{csrf, AuthUser, Role};
 use crate::cameras::{CameraStatusView, CameraSummary};
 use crate::discovery::DiscoveredDevice;
 use crate::events::{Event, OrganizationKind, Topic};
+use crate::providers::PtzView;
 use crate::streaming::StreamInfo;
 use crate::tasks::Task;
 use crate::AppState;
@@ -76,6 +77,12 @@ pub enum WsServerMessage {
         camera_id: Uuid,
         status: CameraStatusView,
     },
+    /// Demo mode: where a simulated PTZ camera looks and how it's moving
+    /// (topic `camera_status`, ADR 0015). The UI crops the demo video to it.
+    PtzView {
+        camera_id: Uuid,
+        view: PtzView,
+    },
     CameraChanged {
         camera: CameraSummary,
     },
@@ -116,6 +123,7 @@ impl From<Event> for WsServerMessage {
             Event::CameraStatus { camera_id, status } => {
                 WsServerMessage::CameraStatus { camera_id, status }
             }
+            Event::PtzView { camera_id, view } => WsServerMessage::PtzView { camera_id, view },
             Event::CameraChanged { camera } => WsServerMessage::CameraChanged { camera },
             Event::CameraDeleted { camera_id } => WsServerMessage::CameraDeleted { camera_id },
             Event::TaskUpdated { task } => WsServerMessage::TaskUpdated { task },

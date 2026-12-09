@@ -257,6 +257,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cameras/{id}/ptz/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where a simulated PTZ camera looks (demo mode).
+         * @description Required role: viewer. Demo PTZ cameras keep a virtual view that the UI
+         *     applies to their video (ADR 0015); later changes arrive as `ptz_view`
+         *     messages on the `camera_status` topic. Real cameras answer `view: null`.
+         */
+        get: operations["get_camera_ptz_view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cameras/{id}/refresh": {
         parameters: {
             query?: never;
@@ -1866,6 +1888,34 @@ export interface components {
         PtzOutcome: {
             results: components["schemas"]["PtzCameraResult"][];
         };
+        /**
+         * @description Where a simulated PTZ camera is looking (demo mode, issue #41, ADR 0015).
+         *     Real cameras don't report one: their video moves by itself. The demo video
+         *     doesn't, so the UI crops and scales it to this view.
+         *
+         *     `pan` and `tilt` run from -1 (left/bottom) to 1 (right/top) across the
+         *     picture; `zoom` from 1.25 to 4 (1 would show the whole picture). The
+         *     speeds are per second and keep applying, within those limits, until the
+         *     next view arrives.
+         */
+        PtzView: {
+            /** Format: double */
+            pan: number;
+            /** Format: double */
+            pan_speed: number;
+            /** Format: double */
+            tilt: number;
+            /** Format: double */
+            tilt_speed: number;
+            /** Format: double */
+            zoom: number;
+            /** Format: double */
+            zoom_speed: number;
+        };
+        /** @description Where a camera's simulated view is (demo mode). */
+        PtzViewResponse: {
+            view?: components["schemas"]["PtzView"] | null;
+        };
         RegisterDiscovered: {
             /**
              * @description Allow Basic authentication over plain HTTP for the results found on
@@ -2306,6 +2356,12 @@ export interface components {
             status: components["schemas"]["CameraStatusView"];
             /** @enum {string} */
             type: "camera_status";
+        } | {
+            /** Format: uuid */
+            camera_id: string;
+            /** @enum {string} */
+            type: "ptz_view";
+            view: components["schemas"]["PtzView"];
         } | {
             camera: components["schemas"]["CameraSummary"];
             /** @enum {string} */
@@ -3035,6 +3091,47 @@ export interface operations {
             };
             /** @description Too many commands */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_camera_ptz_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Camera ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The simulated view, if any */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PtzViewResponse"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such camera */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -6,10 +6,16 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 build = "build.rs"
+default-run = "crane"
 
 [[bin]]
 name = "crane"
 path = "src/main.rs"
+
+# One-click demo (#42): same server, always demo mode, opens the browser.
+[[bin]]
+name = "cranedemo"
+path = "src/cranedemo.rs"
 
 [lib]
 name = "crane"

@@ -199,6 +199,63 @@ pub struct StreamProfile {
 /// See [`crate::streaming::media`].
 pub use crate::streaming::media::MediaSource;
 
+/// Where a simulated PTZ camera is looking (demo mode, issue #41, ADR 0015).
+/// Real cameras don't report one: their video moves by itself. The demo video
+/// doesn't, so the UI crops and scales it to this view.
+///
+/// `pan` and `tilt` run from -1 (left/bottom) to 1 (right/top) across the
+/// picture; `zoom` from 1.25 to 4 (1 would show the whole picture). The
+/// speeds are per second and keep applying, within those limits, until the
+/// next view arrives.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct PtzView {
+    pub pan: f64,
+    pub tilt: f64,
+    pub zoom: f64,
+    pub pan_speed: f64,
+    pub tilt_speed: f64,
+    pub zoom_speed: f64,
+}
+
+impl PtzView {
+    pub const MIN_ZOOM: f64 = 1.25;
+    pub const MAX_ZOOM: f64 = 4.0;
+    /// Pan/tilt travel per second at full speed (the whole range in 4 s).
+    pub const PAN_RATE: f64 = 0.5;
+    /// Zoom change per second at full speed.
+    pub const ZOOM_RATE: f64 = 1.0;
+    /// Where a demo PTZ camera starts.
+    pub const HOME: PtzView = PtzView {
+        pan: 0.0,
+        tilt: 0.0,
+        zoom: 1.6,
+        pan_speed: 0.0,
+        tilt_speed: 0.0,
+        zoom_speed: 0.0,
+    };
+
+    /// The view `secs` later, kept within the limits.
+    pub fn advanced(&self, secs: f64) -> PtzView {
+        PtzView {
+            pan: (self.pan + self.pan_speed * secs).clamp(-1.0, 1.0),
+            tilt: (self.tilt + self.tilt_speed * secs).clamp(-1.0, 1.0),
+            zoom: (self.zoom + self.zoom_speed * secs).clamp(Self::MIN_ZOOM, Self::MAX_ZOOM),
+            ..*self
+        }
+    }
+
+    /// The same position moving as `mv` says.
+    pub fn moving(&self, mv: PtzMove) -> PtzView {
+        let speed = |v: i8, rate: f64| f64::from(v) / f64::from(PtzMove::MAX_SPEED) * rate;
+        PtzView {
+            pan_speed: speed(mv.pan, Self::PAN_RATE),
+            tilt_speed: speed(mv.tilt, Self::PAN_RATE),
+            zoom_speed: speed(mv.zoom, Self::ZOOM_RATE),
+            ..*self
+        }
+    }
+}
+
 /// Continuous pan/tilt/zoom speeds (issue #31), each -100..=100: positive pans
 /// right, tilts up and zooms in. All zero stops. Cameras keep moving until
 /// they get a stop.
@@ -258,6 +315,12 @@ pub trait CameraProvider: Send + Sync {
     /// Cameras without PTZ answer `Unsupported`. Speeds are within range
     /// (callers check [`PtzMove::in_range`]).
     async fn ptz_move(&self, mv: PtzMove) -> Result<(), ProviderError>;
+
+    /// Where a simulated PTZ camera is looking (demo mode, ADR 0015). Real
+    /// cameras return `None`, the default.
+    fn ptz_view(&self) -> Option<PtzView> {
+        None
+    }
 
     /// SHA-256 fingerprint of the certificate the camera presented on the last
     /// HTTPS connection, for "test connection" and pinning. `None` when not

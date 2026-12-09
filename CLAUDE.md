@@ -22,9 +22,12 @@ issues #23–#26: settings cog with a sidebar, user menu, favorites from the
 camera selection, discovery under Cameras; ADR 0012), and Phase 12 (0.4.0,
 milestone "Phase 12: site feedback", issues #28–#35: wide dialogs, blue/teal
 theme, 2×2/3×3 dashboards only, PTZ controls, top-bar camera count, camera
-restart, "Cranes" filter label, tags removed; ADR 0013). Backlog: #36 (PoE
-power cycle, admin only). Next: gather feedback from the 0.4.0 site test as
-issues; review the §18 answers with the owner. Don't build ahead of the current phase,
+restart, "Cranes" filter label, tags removed; ADR 0013), and Phase 13 (0.5.0,
+milestone "Phase 13", issues #39–#42: cookie/serde_json advisories, clickable
+camera addresses, `cranedemo.exe` one-click demo with ADR 0014, low-poly
+demo scenes with simulated PTZ, ADR 0015). Backlog: #36 (PoE power cycle,
+admin only). Next: gather feedback from the 0.5.0 site test as issues; review
+the §18 answers with the owner. Don't build ahead of the current phase,
 and post a plan before starting one.
 
 ## Commands
@@ -34,6 +37,7 @@ Backend (repo root):
 ```bash
 cargo run -p crane -- --data-dir data     # serve on http://127.0.0.1:8080
 cargo run -p crane -- --demo --data-dir data   # demo mode: simulated cameras, demo.db
+cargo run -p crane --bin cranedemo        # one-click demo: picks a port, opens the browser
 cargo run -p crane -- --print-openapi     # OpenAPI JSON to stdout, no server
 cargo run -p crane -- --data-dir data --create-admin admin   # prompt for password
 cargo fmt --check
@@ -63,6 +67,7 @@ pwsh scripts/gen-api-types.ps1 -Check     # CI drift check
 pwsh scripts/sqlx-prepare.ps1             # regenerate .sqlx/ after query/migration changes
 pwsh scripts/build.ps1                    # release binary with embedded UI
 pwsh scripts/smoke-test.ps1 -Exe target/release/crane
+pwsh scripts/cranedemo-test.ps1 -Exe target/release/cranedemo
 pwsh scripts/rtsp-test-source.ps1         # local RTSP H.264 source (needs ffmpeg + mediamtx)
 pwsh scripts/build-installer.ps1          # Windows: dist\crane-setup-<v>.exe (Inno Setup 6)
 pwsh scripts/package-offline.ps1          # Windows: dist\ccanh-offline-<v>.zip (after the two above)
@@ -77,7 +82,9 @@ cargo test --release -p crane --test perf -- --ignored --nocapture   # load test
 ```text
 Cargo.toml, rust-toolchain.toml, deny.toml, config.example.toml
 backend/
-  src/main.rs          CLI, startup, signal handling
+  src/main.rs          `crane` CLI, Windows service mode
+  src/cranedemo.rs     `cranedemo` (ADR 0014): demo-only, port fallback, opens browser
+  src/startup.rs       server startup and signals, shared by both executables
   src/lib.rs           AppState, app(), serve() with graceful shutdown
   src/api/             router, security headers, problem+json errors, handlers
                        (health, setup, auth, users, audit, cameras, ws), extractors
@@ -95,7 +102,8 @@ backend/
   src/events/          typed broadcast event bus
   src/demo/            demo seeding and demo.db reset
   src/supervisor.rs    restart background services with backoff; health
-  src/ptz.rs           interactive PTZ: move/stop, watchdog, rate limit (ADR 0013)
+  src/ptz.rs           interactive PTZ: move/stop, watchdog, rate limit (ADR 0013),
+                       announces demo PTZ views (ADR 0015)
   src/retention.rs     daily cleanup of history, tasks/scans and (opt-in) audit
   src/settings/        admin-editable runtime settings (watch channel, DB overrides)
   src/tasks/           background task manager (persisted, cancellable, `tasks` topic)
@@ -114,7 +122,8 @@ backend/
   migrations/          sqlx migrations (embedded)
   tests/               in-process integration tests (common/ = helpers)
 .sqlx/                 SQLx offline query cache (committed)
-assets/demo/           bundled H.264 demo clips (embedded; scripts/gen-demo-clips.ps1)
+assets/demo/           bundled H.264 demo clips (embedded; scripts/gen-demo-clips.ps1,
+                       scenes in scripts/demo-scenes/)
 frontend/e2e/          Playwright specs (run against the release binary)
 frontend/src/          App (routes), pages/, components/, auth/ (guards),
                        streaming/ (shared media sockets, MSE player),
@@ -133,7 +142,8 @@ docs/                  SPEC.md, adr/, development.md, dependencies.md
   IPs or credentials.
 - Tests ship with the code. No `unwrap()`/`expect()` outside tests unless the
   invariant is guaranteed (comment why).
-- Module errors: `thiserror`. `anyhow` only in `main.rs`. API errors: problem+json
+- Module errors: `thiserror`. `anyhow` only in the executables (`main.rs`,
+  `cranedemo.rs`, `startup.rs`). API errors: problem+json
   via `api::error::ApiError`; never expose internal details.
 - New endpoint: `#[utoipa::path]` with an explicit `operation_id` and
   `Required role: none|viewer|admin` in its description; take `AuthUser` or
@@ -221,6 +231,13 @@ docs/                  SPEC.md, adr/, development.md, dependencies.md
   `CameraSummary.ptz` comes from stored capabilities (group `ptz`).
 - Demo restart state is global per host (`RESTARTING` in demo/mod.rs): tests
   that restart must use hosts no other test uses (e.g. 203.0.113.x).
+- Demo video is eight SVG scenes (`scripts/demo-scenes/scenes.mjs`, 8 s
+  loops) rendered by `scripts/gen-demo-clips.ps1` (needs `npm ci` in
+  `frontend/` and ffmpeg). Fleet cameras pick a scene in `catalog::scene`.
+- Demo PTZ (ADR 0015): the DemoProvider keeps a `PtzView` per host (global,
+  like `RESTARTING`; tests that move must use their own host); `ptz_view`
+  events/`GET .../ptz/view` drive a CSS crop in `LivePlayer`. Real cameras
+  return `None`. `LivePlayer` needs a QueryClient in tests (`renderWithQuery`).
 - AXIS RTSP tests use the in-process fake server in
   `providers/axis/rtsp_tests.rs` (`FakeCamera::start_with`); the AXIS contract
   suite needs it too, since `open_stream` really connects.

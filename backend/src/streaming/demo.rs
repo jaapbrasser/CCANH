@@ -17,78 +17,70 @@ use super::h264::{self, AccessUnit};
 use super::media::{MediaEvent, MediaFrame, MediaSource, VideoParams, TIMESCALE};
 use crate::providers::{ProviderError, VideoCodec};
 
-/// The clip patterns, in the order cameras are assigned to them.
-pub const PATTERNS: [&str; 4] = ["testsrc2", "mandelbrot", "gradients", "bars"];
+/// The demo scenes (issue #41), in the order cameras without a catalog scene
+/// are assigned to them.
+pub const SCENES: [&str; 8] = [
+    "sts-crane",
+    "yard-rtg",
+    "straddle",
+    "gate",
+    "harbour-sea",
+    "quay-night",
+    "rail",
+    "perimeter",
+];
 
-macro_rules! clip_bytes {
-    ($name:literal) => {
-        include_bytes!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../assets/demo/",
-            $name
-        ))
+/// (scene, profile, bytes, width, height, fps); mirrors `assets/demo/clips.json`.
+type RawClip = (&'static str, &'static str, &'static [u8], u32, u32, u32);
+
+/// Both profiles of one scene: `main` 1280x720 @ 25, `grid` 640x360 @ 15.
+macro_rules! scene_clips {
+    ($scene:literal) => {
+        [
+            (
+                $scene,
+                "main",
+                include_bytes!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../assets/demo/",
+                    $scene,
+                    "-main.h264"
+                )),
+                1280,
+                720,
+                25,
+            ),
+            (
+                $scene,
+                "grid",
+                include_bytes!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../assets/demo/",
+                    $scene,
+                    "-grid.h264"
+                )),
+                640,
+                360,
+                15,
+            ),
+        ]
     };
 }
 
-/// (pattern, profile, bytes, width, height, fps); mirrors `assets/demo/clips.json`.
-type RawClip = (&'static str, &'static str, &'static [u8], u32, u32, u32);
-
-const RAW: [RawClip; 8] = [
-    (
-        "testsrc2",
-        "main",
-        clip_bytes!("testsrc2-main.h264"),
-        1280,
-        720,
-        25,
-    ),
-    (
-        "testsrc2",
-        "grid",
-        clip_bytes!("testsrc2-grid.h264"),
-        640,
-        360,
-        15,
-    ),
-    (
-        "mandelbrot",
-        "main",
-        clip_bytes!("mandelbrot-main.h264"),
-        1280,
-        720,
-        25,
-    ),
-    (
-        "mandelbrot",
-        "grid",
-        clip_bytes!("mandelbrot-grid.h264"),
-        640,
-        360,
-        15,
-    ),
-    (
-        "gradients",
-        "main",
-        clip_bytes!("gradients-main.h264"),
-        1280,
-        720,
-        25,
-    ),
-    (
-        "gradients",
-        "grid",
-        clip_bytes!("gradients-grid.h264"),
-        640,
-        360,
-        15,
-    ),
-    ("bars", "main", clip_bytes!("bars-main.h264"), 1280, 720, 25),
-    ("bars", "grid", clip_bytes!("bars-grid.h264"), 640, 360, 15),
+const RAW: [[RawClip; 2]; 8] = [
+    scene_clips!("sts-crane"),
+    scene_clips!("yard-rtg"),
+    scene_clips!("straddle"),
+    scene_clips!("gate"),
+    scene_clips!("harbour-sea"),
+    scene_clips!("quay-night"),
+    scene_clips!("rail"),
+    scene_clips!("perimeter"),
 ];
 
 #[derive(Debug)]
 pub struct DemoClip {
-    pub pattern: &'static str,
+    pub scene: &'static str,
     pub profile: &'static str,
     pub params: VideoParams,
     pub units: Vec<AccessUnit>,
@@ -99,25 +91,27 @@ fn clips() -> &'static [DemoClip] {
     static CLIPS: OnceLock<Vec<DemoClip>> = OnceLock::new();
     CLIPS.get_or_init(|| {
         RAW.iter()
-            .filter_map(|&(pattern, profile, bytes, width, height, fps)| {
+            .flatten()
+            .filter_map(|&(scene, profile, bytes, width, height, fps)| {
                 // The clips are generated and committed by us; a parse failure
                 // is a build mistake, so skip the clip rather than crash.
                 let es = match h264::parse_annexb(bytes) {
                     Ok(es) => es,
                     Err(e) => {
-                        tracing::error!(pattern, profile, error = %e, "bundled demo clip is invalid");
+                        tracing::error!(scene, profile, error = %e, "bundled demo clip is invalid");
                         return None;
                     }
                 };
                 Some(DemoClip {
-                    pattern,
+                    scene,
                     profile,
                     params: VideoParams {
                         codec: VideoCodec::H264,
                         rfc6381: h264::rfc6381(&es.sps),
                         width,
                         height,
-                        sample_entry: h264::avc1_sample_entry(width, height, &es.sps, &es.pps).into(),
+                        sample_entry: h264::avc1_sample_entry(width, height, &es.sps, &es.pps)
+                            .into(),
                     },
                     units: es.units,
                     fps,
@@ -127,14 +121,13 @@ fn clips() -> &'static [DemoClip] {
     })
 }
 
-/// The clip for a pattern index and a profile name (`grid`, or anything else
-/// for the full-size clip).
-pub fn clip(pattern_index: usize, profile: &str) -> Option<&'static DemoClip> {
-    let pattern = PATTERNS[pattern_index % PATTERNS.len()];
+/// The clip for a scene and a profile name (`grid`, or anything else for the
+/// full-size clip).
+pub fn clip(scene: &str, profile: &str) -> Option<&'static DemoClip> {
     let wanted = if profile == "grid" { "grid" } else { "main" };
     clips()
         .iter()
-        .find(|c| c.pattern == pattern && c.profile == wanted)
+        .find(|c| c.scene == scene && c.profile == wanted)
 }
 
 /// Replays a clip in real time, forever (until dropped or cancelled).
@@ -197,22 +190,21 @@ mod tests {
 
     #[test]
     fn all_clips_parse_and_start_with_a_keyframe() {
-        assert_eq!(clips().len(), RAW.len());
+        assert_eq!(clips().len(), RAW.len() * 2);
         for c in clips() {
-            assert!(c.units[0].keyframe, "{} {}", c.pattern, c.profile);
+            assert!(c.units[0].keyframe, "{} {}", c.scene, c.profile);
             assert!(c.params.rfc6381.starts_with("avc1."));
         }
-        assert_eq!(clip(1, "grid").unwrap().params.width, 640);
-        assert_eq!(
-            clip(5, "main").unwrap().pattern,
-            "mandelbrot",
-            "index wraps"
-        );
+        for scene in SCENES {
+            assert_eq!(clip(scene, "grid").unwrap().params.width, 640, "{scene}");
+            assert_eq!(clip(scene, "main").unwrap().params.width, 1280, "{scene}");
+        }
+        assert!(clip("nonsense", "main").is_none());
     }
 
     #[tokio::test(start_paused = true)]
     async fn replays_in_real_time_with_monotonic_timestamps_across_loops() {
-        let clip = clip(0, "grid").unwrap();
+        let clip = clip("gate", "grid").unwrap();
         let n = clip.units.len();
         let mut src = DemoMediaSource::new(clip, CancellationToken::new());
         assert!(matches!(
@@ -249,7 +241,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn cancel_ends_the_source() {
         let cancel = CancellationToken::new();
-        let mut src = DemoMediaSource::new(clip(0, "main").unwrap(), cancel.clone());
+        let mut src = DemoMediaSource::new(clip("gate", "main").unwrap(), cancel.clone());
         src.next().await.unwrap(); // params
         src.next().await.unwrap(); // first frame
         cancel.cancel();

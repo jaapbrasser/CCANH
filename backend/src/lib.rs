@@ -87,11 +87,11 @@ impl AppState {
         Self {
             streams,
             tasks: TaskManager::new(db.clone(), events.clone()),
+            ptz: crate::ptz::PtzControl::new(events.clone()),
             events,
             services: ServiceHealth::default(),
             settings,
             monitor_stats: Arc::default(),
-            ptz: crate::ptz::PtzControl::default(),
             credentials,
             config: Arc::new(config),
             db,

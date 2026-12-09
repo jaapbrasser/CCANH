@@ -10,7 +10,7 @@ use super::extract::{JsonBody, PathParam};
 use crate::audit::{self, action, Event as AuditEvent, Outcome};
 use crate::auth::{AuthUser, ClientIp};
 use crate::cameras;
-use crate::providers::PtzMove;
+use crate::providers::{PtzMove, PtzView};
 use crate::ptz::{self, PtzOutcome, Target};
 use crate::AppState;
 
@@ -180,4 +180,41 @@ pub async fn move_dashboard(
     let out = state.ptz.command(targets, mv).await;
     audit_gesture(&state, &user, ip, ("dashboard", id), names, mv, &out).await?;
     Ok(Json(out))
+}
+
+/// Where a camera's simulated view is (demo mode).
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct PtzViewResponse {
+    /// `null` for real cameras and cameras without PTZ: show the video as it is.
+    pub view: Option<PtzView>,
+}
+
+/// Where a simulated PTZ camera looks (demo mode).
+///
+/// Required role: viewer. Demo PTZ cameras keep a virtual view that the UI
+/// applies to their video (ADR 0015); later changes arrive as `ptz_view`
+/// messages on the `camera_status` topic. Real cameras answer `view: null`.
+#[utoipa::path(
+    get,
+    path = "/cameras/{id}/ptz/view",
+    operation_id = "get_camera_ptz_view",
+    tag = "cameras",
+    params(("id" = Uuid, Path, description = "Camera ID")),
+    responses(
+        (status = 200, description = "The simulated view, if any", body = PtzViewResponse),
+        (status = 401, description = "Not signed in", body = Problem),
+        (status = 404, description = "No such camera", body = Problem),
+    )
+)]
+pub async fn get_view(
+    _user: AuthUser,
+    State(state): State<AppState>,
+    PathParam(id): PathParam<Uuid>,
+) -> Result<Json<PtzViewResponse>, ApiError> {
+    if cameras::get(&state.db, id).await?.is_none() {
+        return Err(ApiError::NotFound);
+    }
+    let (targets, _) = targets(&state, &[id]).await?;
+    let view = targets.first().and_then(|t| t.provider.ptz_view());
+    Ok(Json(PtzViewResponse { view }))
 }

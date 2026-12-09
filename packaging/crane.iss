@@ -1,14 +1,18 @@
 ; Inno Setup 6 script for CCANH (ADR 0010). Build with scripts/build-installer.ps1,
 ; which passes AppVersion and the path to the release binary.
 ;
-; Installs crane.exe to Program Files. Data (database, logs, keys, config.toml)
-; lives in %ProgramData%\CraneCamera, which uninstalling keeps.
+; Installs crane.exe (and, optionally, the one-click demo cranedemo.exe) to
+; Program Files. Data (database, logs, keys, config.toml) lives in
+; %ProgramData%\CraneCamera, which uninstalling keeps.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
 #ifndef SourceExe
   #define SourceExe "..\target\release\crane.exe"
+#endif
+#ifndef SourceDemoExe
+  #define SourceDemoExe "..\target\release\cranedemo.exe"
 #endif
 
 [Setup]
@@ -33,9 +37,11 @@ SetupIconFile=crane.ico
 
 [Tasks]
 Name: "service"; Description: "Run as a Windows service that starts with Windows (recommended)"
+Name: "demo"; Description: "Add the CCANH Demo (simulated cameras, opens in the browser)"; Flags: unchecked
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "crane.exe"; Flags: ignoreversion
+Source: "{#SourceDemoExe}"; DestDir: "{app}"; DestName: "cranedemo.exe"; Flags: ignoreversion; Tasks: demo
 Source: "..\config.example.toml"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
@@ -45,6 +51,7 @@ Name: "{commonappdata}\CraneCamera"
 Name: "{group}\Open CCANH"; Filename: "http://127.0.0.1:8080/"; IconFilename: "{app}\crane.exe"
 Name: "{group}\Data folder"; Filename: "{commonappdata}\CraneCamera"
 Name: "{group}\Run CCANH in a console"; Filename: "{app}\crane.exe"; Parameters: "--data-dir ""{commonappdata}\CraneCamera"""; Tasks: not service
+Name: "{group}\CCANH Demo"; Filename: "{app}\cranedemo.exe"; Tasks: demo
 Name: "{group}\Uninstall CCANH"; Filename: "{uninstallexe}"
 
 [Run]

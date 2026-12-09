@@ -63,6 +63,13 @@ async fn ptz(p: &dyn CameraProvider) {
             Err(e) if !reports_ptz => assert_eq!(e.category(), ErrorCategory::Unsupported, "{e}"),
             Err(e) => panic!("a camera that reports PTZ must accept {mv:?}: {e}"),
         }
+        // A simulated view (demo only) follows the move and stays in range.
+        if let Some(v) = p.ptz_view() {
+            assert!(reports_ptz, "only PTZ cameras have a view");
+            assert_eq!(v.pan_speed < 0.0, !mv.is_stop(), "{mv:?} -> {v:?}");
+            assert!((-1.0..=1.0).contains(&v.pan) && (-1.0..=1.0).contains(&v.tilt));
+            assert!((super::PtzView::MIN_ZOOM..=super::PtzView::MAX_ZOOM).contains(&v.zoom));
+        }
     }
 }
 

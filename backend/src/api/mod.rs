@@ -108,6 +108,7 @@ fn v1_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(cameras::summary))
         .routes(routes!(cameras::restart))
         .routes(routes!(ptz::move_camera))
+        .routes(routes!(ptz::get_view))
         .routes(routes!(ptz::move_dashboard))
         .routes(routes!(cameras::get, cameras::update, cameras::delete))
         .routes(routes!(cameras::status_history))

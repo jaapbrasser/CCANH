@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use crate::cameras::{CameraStatusView, CameraSummary};
 use crate::discovery::DiscoveredDevice;
+use crate::providers::PtzView;
 use crate::streaming::StreamInfo;
 use crate::tasks::Task;
 
@@ -17,7 +18,8 @@ use crate::tasks::Task;
 )]
 #[serde(rename_all = "snake_case")]
 pub enum Topic {
-    /// Live status of every camera.
+    /// Live status of every camera (and, in demo mode, where simulated PTZ
+    /// cameras look).
     CameraStatus,
     /// Cameras added, changed or removed; groups changed.
     Cameras,
@@ -44,6 +46,11 @@ pub enum Event {
     CameraStatus {
         camera_id: Uuid,
         status: CameraStatusView,
+    },
+    /// A simulated PTZ camera started or stopped moving (demo mode, ADR 0015).
+    PtzView {
+        camera_id: Uuid,
+        view: PtzView,
     },
     CameraChanged {
         camera: CameraSummary,
@@ -76,7 +83,7 @@ pub enum Event {
 impl Event {
     pub fn topic(&self) -> Topic {
         match self {
-            Event::CameraStatus { .. } => Topic::CameraStatus,
+            Event::CameraStatus { .. } | Event::PtzView { .. } => Topic::CameraStatus,
             Event::CameraChanged { .. }
             | Event::CameraDeleted { .. }
             | Event::OrganizationChanged { .. } => Topic::Cameras,

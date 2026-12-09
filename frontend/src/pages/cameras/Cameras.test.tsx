@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import type { CameraDetail, CameraSummary } from "../../api/cameras";
@@ -112,6 +112,16 @@ describe("camera list", () => {
     expect(row).toHaveTextContent("Offline");
     expect(row).toHaveTextContent("Unreachable");
     expect(screen.queryByRole("button", { name: "Add camera" })).not.toBeInTheDocument();
+  });
+
+  it("links each address to the camera's web interface without opening the row", async () => {
+    renderApp("/cameras");
+    const row = (await screen.findByRole("link", { name: "A1 Crane 1 – Hook" })).closest("tr")!;
+    const address = within(row).getByRole("link", { name: /^192\.0\.2\.\d+:443$/ });
+    expect(address.getAttribute("href")).toMatch(/^https:\/\/192\.0\.2\.\d+:443\/$/);
+    expect(address).toHaveAttribute("target", "_blank");
+    fireEvent.click(address);
+    expect(screen.getByRole("heading", { name: "Cameras" })).toBeInTheDocument();
   });
 
   it("filters by status and searches", async () => {

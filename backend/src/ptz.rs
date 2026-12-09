@@ -17,6 +17,7 @@ use tokio::time::Instant;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::events::{Event, EventBus};
 use crate::providers::{CameraProvider, ErrorCategory, ProviderError, PtzMove};
 
 /// How often the UI repeats a held move.
@@ -46,6 +47,17 @@ struct Bucket {
 struct Inner {
     active: Mutex<HashMap<Uuid, Active>>,
     buckets: Mutex<HashMap<Uuid, Bucket>>,
+    /// Where to announce simulated views (demo cameras, ADR 0015).
+    events: Option<EventBus>,
+}
+
+impl Inner {
+    /// After a camera took a command: publish its view if it has one.
+    fn announce(&self, camera_id: Uuid, provider: &dyn CameraProvider) {
+        if let (Some(events), Some(view)) = (&self.events, provider.ptz_view()) {
+            events.publish(Event::PtzView { camera_id, view });
+        }
+    }
 }
 
 /// Shared PTZ state; cheap to clone.
@@ -84,6 +96,16 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl PtzControl {
+    /// PTZ control that announces simulated camera views on `events`.
+    pub fn new(events: EventBus) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                events: Some(events),
+                ..Inner::default()
+            }),
+        }
+    }
+
     /// Take one command from `user`'s budget; `Err(seconds)` to wait if spent.
     pub fn admit(&self, user: Uuid) -> Result<(), u64> {
         let now = Instant::now();
@@ -153,6 +175,7 @@ impl PtzControl {
 
         let mut set = JoinSet::new();
         for (id, provider) in send {
+            let inner = Arc::clone(&self.inner);
             set.spawn(async move {
                 let r = match tokio::time::timeout(COMMAND_TIMEOUT, provider.ptz_move(mv)).await {
                     Ok(r) => r,
@@ -160,6 +183,9 @@ impl PtzControl {
                         "the camera didn't take the command".into(),
                     )),
                 };
+                if r.is_ok() {
+                    inner.announce(id, &*provider);
+                }
                 (id, r)
             });
         }
@@ -208,7 +234,9 @@ impl PtzControl {
                     tracing::warn!(camera_id = %camera, "PTZ move not renewed; stopping the camera");
                     let r = tokio::time::timeout(COMMAND_TIMEOUT, provider.ptz_move(PtzMove::STOP))
                         .await;
-                    if !matches!(r, Ok(Ok(()))) {
+                    if matches!(r, Ok(Ok(()))) {
+                        inner.announce(camera, &*provider);
+                    } else {
                         tracing::warn!(camera_id = %camera, "couldn't stop the camera after a lost PTZ move");
                     }
                     return;

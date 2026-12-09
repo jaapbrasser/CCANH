@@ -184,7 +184,7 @@ mod tests {
 
     const CLIP: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../assets/demo/testsrc2-main.h264"
+        "/../assets/demo/gate-main.h264"
     ));
 
     #[test]
@@ -202,8 +202,8 @@ mod tests {
     #[test]
     fn parses_bundled_clip() {
         let es = parse_annexb(CLIP).unwrap();
-        assert_eq!(es.units.len(), 150, "6 s at 25 fps");
-        assert_eq!(es.units.iter().filter(|u| u.keyframe).count(), 3, "2 s GOP");
+        assert_eq!(es.units.len(), 200, "8 s at 25 fps");
+        assert_eq!(es.units.iter().filter(|u| u.keyframe).count(), 4, "2 s GOP");
         assert!(es.units[0].keyframe);
         assert_eq!(rfc6381(&es.sps), "avc1.4D401F", "Main profile, level 3.1");
         // AVC units have no start codes.

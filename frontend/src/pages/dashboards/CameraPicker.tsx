@@ -5,6 +5,7 @@ import { useGroups } from "../../api/organization";
 import { GroupSelect } from "../../components/organization";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Alert, Button, Dialog } from "../../components/ui";
+import { CameraAddress } from "../../components/CameraAddress";
 
 const inputClass = "rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm";
 
@@ -66,7 +67,7 @@ export function CameraPicker({
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{c.name}</span>
                   <span className="flex items-center gap-2 text-xs text-slate-500">
-                    {c.host} <StatusBadge status={c.status} />
+                    <CameraAddress camera={c} show="host" /> <StatusBadge status={c.status} />
                   </span>
                 </span>
                 {there ? (
