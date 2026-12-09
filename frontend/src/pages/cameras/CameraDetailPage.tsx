@@ -24,6 +24,7 @@ import { RestartCameraButton } from "../../components/RestartCamera";
 import { PtzPad } from "../../components/PtzPad";
 import { moveCamera } from "../../api/ptz";
 import { usePageTitle } from "../../components/pageTitle";
+import { CameraAddress } from "../../components/CameraAddress";
 
 const GROUP_LABELS: Record<CapabilityGroup, string> = {
   device: "Device",
@@ -353,7 +354,7 @@ function Detail({ camera, isAdmin }: { camera: CameraDetail; isAdmin: boolean })
             rows={[
               [
                 "Address",
-                <span key="a" className="font-mono">{`${camera.scheme}://${camera.host}:${camera.port}`}</span>,
+                <CameraAddress key="a" camera={camera} show="url" />,
               ],
               [
                 "Certificate check",

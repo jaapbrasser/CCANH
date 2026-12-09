@@ -11,6 +11,7 @@ import { relativeTime } from "../../utils/format";
 import { BulkBar } from "./BulkBar";
 import { CameraFormDialog } from "./CameraFormDialog";
 import { usePageTitle } from "../../components/pageTitle";
+import { CameraAddress } from "../../components/CameraAddress";
 
 const PAGE_SIZE = 50;
 type Sort = NonNullable<CameraListQuery["sort"]>;
@@ -198,8 +199,8 @@ export function CamerasPage() {
                   </Link>
                   {!cam.monitoring_enabled && <span className="ml-2 text-xs text-slate-500">not monitored</span>}
                 </td>
-                <td className="px-4 py-2 font-mono text-xs text-slate-300">
-                  {cam.host}:{cam.port}
+                <td className="px-4 py-2 text-xs">
+                  <CameraAddress camera={cam} />
                 </td>
                 <td className="px-4 py-2 text-slate-300">{cam.model ?? "—"}</td>
                 <td className="px-4 py-2">

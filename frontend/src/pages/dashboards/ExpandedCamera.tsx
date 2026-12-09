@@ -7,6 +7,7 @@ import { LivePlayer } from "../../components/LivePlayer";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Button } from "../../components/ui";
 import { relativeTime } from "../../utils/format";
+import { CameraAddress } from "../../components/CameraAddress";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -65,7 +66,7 @@ export function ExpandedCamera({ cameraId, onClose }: { cameraId: string; onClos
             )}
             <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1.5">
               <Fact label="Address">
-                {c.host}:{c.port}
+                <CameraAddress camera={c} />
               </Fact>
               <Fact label="Model">{c.model}</Fact>
               <Fact label="Firmware">{c.firmware_version}</Fact>
