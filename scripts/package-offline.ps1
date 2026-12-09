@@ -9,13 +9,15 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Exe = 'target/release/crane.exe'
+    [string]$Exe = 'target/release/crane.exe',
+    [string]$DemoExe = 'target/release/cranedemo.exe'
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $version = (Select-String -Path (Join-Path $root 'Cargo.toml') -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
 $exePath = (Resolve-Path (Join-Path $root $Exe)).Path
+$demoPath = (Resolve-Path (Join-Path $root $DemoExe)).Path
 $installer = Join-Path $root "dist/crane-setup-$version.exe"
 if (-not (Test-Path $installer)) { throw "installer not found: $installer (run scripts/build-installer.ps1)" }
 
@@ -26,6 +28,7 @@ New-Item -ItemType Directory -Force -Path (Join-Path $stage 'portable'), (Join-P
 
 Copy-Item $installer $stage
 Copy-Item $exePath (Join-Path $stage 'portable/crane.exe')
+Copy-Item $demoPath (Join-Path $stage 'cranedemo.exe')
 Copy-Item (Join-Path $root 'config.example.toml') (Join-Path $stage 'portable')
 Copy-Item (Join-Path $root 'packaging/offline/README.txt') $stage
 Copy-Item (Join-Path $root 'packaging/offline/TEST-PLAN.html') $stage

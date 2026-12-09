@@ -34,6 +34,7 @@ Backend (repo root):
 ```bash
 cargo run -p crane -- --data-dir data     # serve on http://127.0.0.1:8080
 cargo run -p crane -- --demo --data-dir data   # demo mode: simulated cameras, demo.db
+cargo run -p crane --bin cranedemo        # one-click demo: picks a port, opens the browser
 cargo run -p crane -- --print-openapi     # OpenAPI JSON to stdout, no server
 cargo run -p crane -- --data-dir data --create-admin admin   # prompt for password
 cargo fmt --check
@@ -63,6 +64,7 @@ pwsh scripts/gen-api-types.ps1 -Check     # CI drift check
 pwsh scripts/sqlx-prepare.ps1             # regenerate .sqlx/ after query/migration changes
 pwsh scripts/build.ps1                    # release binary with embedded UI
 pwsh scripts/smoke-test.ps1 -Exe target/release/crane
+pwsh scripts/cranedemo-test.ps1 -Exe target/release/cranedemo
 pwsh scripts/rtsp-test-source.ps1         # local RTSP H.264 source (needs ffmpeg + mediamtx)
 pwsh scripts/build-installer.ps1          # Windows: dist\crane-setup-<v>.exe (Inno Setup 6)
 pwsh scripts/package-offline.ps1          # Windows: dist\ccanh-offline-<v>.zip (after the two above)
@@ -77,7 +79,9 @@ cargo test --release -p crane --test perf -- --ignored --nocapture   # load test
 ```text
 Cargo.toml, rust-toolchain.toml, deny.toml, config.example.toml
 backend/
-  src/main.rs          CLI, startup, signal handling
+  src/main.rs          `crane` CLI, Windows service mode
+  src/cranedemo.rs     `cranedemo` (ADR 0014): demo-only, port fallback, opens browser
+  src/startup.rs       server startup and signals, shared by both executables
   src/lib.rs           AppState, app(), serve() with graceful shutdown
   src/api/             router, security headers, problem+json errors, handlers
                        (health, setup, auth, users, audit, cameras, ws), extractors
@@ -133,7 +137,8 @@ docs/                  SPEC.md, adr/, development.md, dependencies.md
   IPs or credentials.
 - Tests ship with the code. No `unwrap()`/`expect()` outside tests unless the
   invariant is guaranteed (comment why).
-- Module errors: `thiserror`. `anyhow` only in `main.rs`. API errors: problem+json
+- Module errors: `thiserror`. `anyhow` only in the executables (`main.rs`,
+  `cranedemo.rs`, `startup.rs`). API errors: problem+json
   via `api::error::ApiError`; never expose internal details.
 - New endpoint: `#[utoipa::path]` with an explicit `operation_id` and
   `Required role: none|viewer|admin` in its description; take `AuthUser` or

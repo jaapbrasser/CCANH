@@ -118,10 +118,15 @@ jobs:
         run: ./scripts/build.ps1
       - name: No runtime dependencies beyond Windows
         shell: pwsh
-        run: ./scripts/check-windows-deps.ps1 -Exe target/release/crane.exe
+        run: |
+          ./scripts/check-windows-deps.ps1 -Exe target/release/crane.exe
+          ./scripts/check-windows-deps.ps1 -Exe target/release/cranedemo.exe
       - name: Smoke test
         shell: pwsh
         run: ./scripts/smoke-test.ps1 -Exe target/release/crane.exe
+      - name: cranedemo test
+        shell: pwsh
+        run: ./scripts/cranedemo-test.ps1 -Exe target/release/cranedemo.exe
       - name: Windows service test
         shell: pwsh
         run: ./scripts/service-test.ps1 -Exe target/release/crane.exe
@@ -154,6 +159,8 @@ jobs:
           $pkg = (Get-ChildItem $dest -Directory | Select-Object -First 1).FullName
           & "$pkg\portable\crane.exe" --version
           if ($LASTEXITCODE -ne 0) { throw 'portable crane.exe failed' }
+          & "$pkg\cranedemo.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'cranedemo.exe failed' }
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$pkg\tools\Test-Ccanh.ps1" -Preflight
           if ($LASTEXITCODE -ne 0) { throw 'pre-flight check failed' }
       - uses: actions/upload-artifact@v4
@@ -166,7 +173,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: crane-windows-x64
-          path: target/release/crane.exe
+          path: |
+            target/release/crane.exe
+            target/release/cranedemo.exe
           if-no-files-found: error
 
   e2e:

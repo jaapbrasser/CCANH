@@ -22,7 +22,9 @@ if (-not $iscc) {
 if (-not $iscc) { throw 'Inno Setup 6 (ISCC.exe) not found; install it with: choco install innosetup' }
 
 $version = (Select-String -Path (Join-Path $root 'Cargo.toml') -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
-& $iscc "/DAppVersion=$version" "/DSourceExe=$exePath" (Join-Path $root 'packaging/crane.iss')
+$demoPath = Join-Path (Split-Path $exePath -Parent) 'cranedemo.exe'
+if (-not (Test-Path $demoPath)) { throw "cranedemo.exe not found next to $exePath (run scripts/build.ps1)" }
+& $iscc "/DAppVersion=$version" "/DSourceExe=$exePath" "/DSourceDemoExe=$demoPath" (Join-Path $root 'packaging/crane.iss')
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 $out = Join-Path $root "dist/crane-setup-$version.exe"
 Write-Host "Built $out"

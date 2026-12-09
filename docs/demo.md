@@ -8,6 +8,28 @@ cargo run -p crane -- --demo --data-dir data
 
 or `mode = "demo"` in `config.toml`. The UI shows a **DEMO MODE** banner.
 
+## One-click demo: `cranedemo.exe`
+
+For demos and training without any setup, double-click `cranedemo.exe` (in
+the offline zip, the `crane-windows-x64` CI artifact, and optionally installed
+with a **CCANH Demo** Start menu entry). It is the same server as `crane.exe`,
+always in demo mode, and opens the default browser once it's listening
+(ADR 0014):
+
+- Listens on `127.0.0.1` only, on port 8080 or, when that is taken (for
+  example by the CCANH service), the next free port up to 8089, then any free
+  port. `--port <n>` asks for one port and fails if it's taken.
+- Reads no `config.toml` and no `CRANE_*` variables; data lives in
+  `%LOCALAPPDATA%\CCANH\demo` (elsewhere: `~/.local/share/ccanh/demo`), never
+  in the production data folder. `demo.db` is recreated on every start.
+- The console window shows the address and the demo accounts. Closing it, or
+  Ctrl+C, stops the server.
+- Starting it again while it runs opens the browser at the running demo
+  (`cranedemo.instance` in the data folder records the port).
+- `--no-browser` skips the browser; `--data-dir <dir>` picks another folder.
+
+From source: `cargo run -p crane --bin cranedemo`.
+
 ## What you get
 
 - A separate database, `<data_dir>/demo.db`, recreated on every start. Pass

@@ -10,7 +10,9 @@ use tokio_util::sync::CancellationToken;
 
 use crane::config::{Config, Mode, Overrides};
 use crane::secret::{ExposeSecret, SecretString};
-use crane::{storage, telemetry, tls, AppState};
+use crane::storage;
+
+mod startup;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -146,96 +148,7 @@ async fn run_with(
         return create_admin_interactive(&config, &username).await;
     }
 
-    let _telemetry = telemetry::init(&config)?;
-
-    tracing::info!(
-        version = env!("CARGO_PKG_VERSION"),
-        mode = ?config.mode,
-        data_dir = %config.data_dir.display(),
-        "starting crane"
-    );
-
-    let tls = tls::load(&config).context("setting up TLS")?;
-    match &tls {
-        Some(setup) => tracing::info!(
-            certificate = %setup.cert_path.display(),
-            sha256 = %setup.fingerprint_sha256,
-            generated = setup.generated,
-            "TLS enabled; verify this fingerprint when the browser asks"
-        ),
-        None if !config.server.bind.is_loopback() => tracing::warn!(
-            bind = %config.server.bind,
-            "serving plain HTTP on a non-loopback address; traffic (including passwords) \
-             is not encrypted. Set server.tls.mode to \"files\" or \"self_signed\""
-        ),
-        None => {}
-    }
-
-    let db_path = config.database_path();
-    let demo = config.mode == Mode::Demo;
-    if demo && !config.demo_keep_state {
-        crane::demo::reset_database_file(&db_path)?;
-    }
-    let db = storage::connect(&db_path)
-        .await
-        .with_context(|| format!("opening database {}", db_path.display()))?;
-    crane::dashboards::normalize_layouts(&db)
-        .await
-        .context("converting dashboards to 2×2 or 3×3")?;
-    let credentials = crane::credentials::platform_store(&config.data_dir)
-        .context("setting up the camera credential store")?;
-    tracing::info!(store = credentials.name(), "camera credential store ready");
-    if demo {
-        let seeded = crane::demo::seed(&db, &*credentials).await?;
-        tracing::warn!(
-            database = %db_path.display(),
-            seeded_users = seeded.users,
-            seeded_cameras = seeded.cameras,
-            "DEMO MODE: simulated cameras only; demo accounts are admin/crane-demo-admin \
-             and viewer/crane-demo-viewer"
-        );
-    }
-
-    let addr = config.socket_addr();
-    let listener = tokio::net::TcpListener::bind(addr)
-        .await
-        .with_context(|| format!("binding to {addr}"))?;
-    let local = listener.local_addr().unwrap_or(addr);
-    let scheme = if tls.is_some() { "https" } else { "http" };
-    tracing::info!(address = %local, "listening on {scheme}://{local}");
-
-    let state = AppState::new(config, db, credentials);
-    state
-        .settings
-        .load(&state.db)
-        .await
-        .context("loading runtime settings")?;
-    let interrupted = state.tasks.mark_interrupted().await?;
-    if interrupted > 0 {
-        tracing::warn!(
-            count = interrupted,
-            "marked tasks interrupted by the last shutdown as failed"
-        );
-    }
-    if let Some(token) = state.issue_setup_token_if_needed().await? {
-        // SPEC §14.2: the one-time token goes to the console and the log.
-        tracing::warn!(
-            setup_token = %token,
-            "no users exist: open {scheme}://{local}/setup and enter this one-time setup token, \
-             or stop the server and run `crane --create-admin <username>`"
-        );
-        eprintln!(
-            "\n  First-run setup: open {scheme}://{local}/setup\n  One-time setup token: {token}\n"
-        );
-    }
-
-    if listen_for_signals {
-        tokio::spawn(wait_for_signal(shutdown.clone()));
-    }
-
-    crane::serve(listener, state, tls.map(|t| t.config), shutdown).await?;
-    tracing::info!("shutdown complete");
-    Ok(())
+    startup::run(config, None, shutdown, listen_for_signals, None).await
 }
 
 /// `--create-admin`: prompt for a password twice and create the account.
@@ -260,38 +173,6 @@ async fn create_admin_interactive(config: &Config, username: &str) -> anyhow::Re
     db.close().await;
     println!("Created admin '{}' ({}).", user.username, user.id);
     Ok(())
-}
-
-/// Cancel `token` on Ctrl+C (and SIGTERM on Unix).
-async fn wait_for_signal(token: CancellationToken) {
-    let ctrl_c = async {
-        if let Err(err) = tokio::signal::ctrl_c().await {
-            tracing::error!(error = %err, "failed to listen for Ctrl+C");
-            std::future::pending::<()>().await;
-        }
-    };
-
-    #[cfg(unix)]
-    let terminate = async {
-        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            Ok(mut sig) => {
-                sig.recv().await;
-            }
-            Err(err) => {
-                tracing::error!(error = %err, "failed to listen for SIGTERM");
-                std::future::pending::<()>().await;
-            }
-        }
-    };
-    #[cfg(not(unix))]
-    let terminate = std::future::pending::<()>();
-
-    tokio::select! {
-        () = ctrl_c => {},
-        () = terminate => {},
-    }
-    tracing::info!("shutdown signal received");
-    token.cancel();
 }
 
 /// Windows service mode (SPEC §16, ADR 0010): runs as LocalSystem, which

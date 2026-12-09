@@ -9,6 +9,7 @@ with Microsoft Edge, which is part of Windows 11.
 Contents
 --------
   crane-setup-<version>.exe   Installer (program, Windows service, Start menu)
+  cranedemo.exe               One-click demo: double-click, the browser opens
   portable\crane.exe          The same program without installing (demo/tests)
   portable\config.example.toml
   tools\Test-Ccanh.ps1        Automated checks (before/after install, offline audit)
@@ -51,8 +52,14 @@ Ports
 
 Try it without cameras
 ----------------------
-  .\portable\crane.exe --demo --data-dir C:\ccanh-demo --port 8081
-  then http://127.0.0.1:8081, sign in as admin / crane-demo-admin.
+  Double-click cranedemo.exe. It runs CCANH with simulated cameras on this PC
+  only and opens the browser; sign in as admin / crane-demo-admin. Close its
+  window to stop it. It uses port 8080, or the next free port when the CCANH
+  service already has 8080, and keeps its data in %LOCALAPPDATA%\CCANH\demo
+  (fresh on every start). It needs no installation and can be copied on its
+  own, e.g. to a laptop. Starting it again opens the running demo.
+
+  Or by hand: .\portable\crane.exe --demo --data-dir C:\ccanh-demo --port 8081
 
 Problems
 --------
