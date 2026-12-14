@@ -364,3 +364,70 @@ async fn testing_credentials_before_registering() {
         .await;
     assert_eq!(cams.json()["total"], 0);
 }
+
+#[tokio::test]
+async fn registering_with_name_suffixes() {
+    let (app, admin) = demo_app().await;
+    let started = start(&app, &admin, json!({ "ranges": ["192.0.2.43-45"] })).await;
+    let id = started.json()["id"].as_str().unwrap().to_owned();
+    app.wait_task(&admin, &id).await;
+    let results = job(&app, &admin, &id).await["results"].clone();
+    let by_ip = |ip: &str| {
+        let all = results.as_array().unwrap();
+        let r = all.iter().find(|r| r["ip"] == ip).unwrap();
+        r["id"].as_str().unwrap().to_owned()
+    };
+    let (a, b, c) = (
+        by_ip("192.0.2.43"),
+        by_ip("192.0.2.44"),
+        by_ip("192.0.2.45"),
+    );
+    let register = |body: Value| {
+        app.send(
+            req(
+                Method::POST,
+                &format!("/api/v1/discovery/jobs/{id}/register"),
+            )
+            .cookie(&admin)
+            .json(body),
+        )
+    };
+
+    // Bad suffixes are refused before anything is registered.
+    for suffixes in [
+        json!({ a.as_str(): "  " }),
+        json!({ a.as_str(): "x".repeat(61) }),
+        json!({ c.as_str(): "Not selected" }),
+    ] {
+        let r = register(json!({ "result_ids": [a, b], "name_suffixes": suffixes })).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    }
+
+    let plain = register(json!({ "result_ids": [c], "monitoring_enabled": false }))
+        .await
+        .json();
+    let plain = plain["registered"][0]["camera"]["name"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(!plain.contains(" - "), "{plain}");
+
+    let r = register(json!({
+        "result_ids": [a, b],
+        "monitoring_enabled": false,
+        "name_suffixes": { a.as_str(): " Trolley Water Side " },
+    }))
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let out = r.json();
+    let first = &out["registered"][0]["camera"];
+    let name = first["name"].as_str().unwrap();
+    assert!(name.ends_with(" - Trolley Water Side"), "{name}");
+    assert!(name.len() > " - Trolley Water Side".len(), "{name}");
+    // The name is final: an identity check must not replace it.
+    let path = format!("/api/v1/cameras/{}", first["id"].as_str().unwrap());
+    let detail = app.send(req(Method::GET, &path).cookie(&admin)).await;
+    assert_eq!(detail.json()["name_pending"], false);
+    let second = out["registered"][1]["camera"]["name"].as_str().unwrap();
+    assert!(!second.contains("Trolley"), "{second}");
+}

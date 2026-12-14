@@ -32,7 +32,8 @@ The OpenAPI document is generated from code (`/api/openapi.json`, Swagger UI at
   is the task id, so cancel with `POST /tasks/{id}/cancel`); results stream on
   the `discovery` topic; `POST /discovery/jobs/{id}/test-credentials` checks
   credentials against up to 20 results (a `test_credentials` task, nothing
-  stored); `POST /discovery/jobs/{id}/register` registers approved results.
+  stored); `POST /discovery/jobs/{id}/register` registers approved results
+  (`name_suffixes` maps result ids to text appended to the camera's own name).
   Nothing is registered automatically.
 - Dashboards (`/dashboards`, ADR 0005) belong to the caller; another user's
   dashboard id answers 404, for admins too.

@@ -1925,6 +1925,13 @@ export interface components {
             credentials?: components["schemas"]["CredentialInput"] | null;
             group_ids?: string[];
             monitoring_enabled?: boolean;
+            /**
+             * @description Text to append to a camera's own name (` - ` in between), by result id:
+             *     1-60 characters each. Results without an entry keep their usual name.
+             */
+            name_suffixes?: {
+                [key: string]: string;
+            };
             /** @description Results to register (up to 500). */
             result_ids: string[];
         };
