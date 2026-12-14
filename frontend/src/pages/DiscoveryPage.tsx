@@ -18,6 +18,7 @@ import { groupTree, useCreateGroup, useGroups } from "../api/organization";
 import { SHIPPED_CAMERA_DEFAULTS, useSettings } from "../api/settings";
 import { isTerminal, useCancelTask, useTask } from "../api/tasks";
 import { errorCategoryLabel } from "../utils/format";
+import { assignPositions, ipKey, POSITION_NAMES } from "../utils/positionNames";
 import { MultiPick } from "../components/organization";
 import { showToast } from "../components/toasts";
 import { Alert, Button, Dialog, DialogFooter, Field, PageHeader } from "../components/ui";
@@ -293,10 +294,6 @@ function JobPanel({ id }: { id: string }) {
   );
 }
 
-function ipKey(ip: string): number {
-  return ip.split(".").reduce((n, o) => n * 256 + Number(o), 0);
-}
-
 type CredMode = "none" | "set" | "inline";
 
 /** Most devices one credential test checks (server: `MAX_CREDENTIAL_TESTS`). */
@@ -325,10 +322,12 @@ function RegisterDialog({
   const [password, setPassword] = useState("");
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const [monitoring, setMonitoring] = useState(true);
+  const [addPositions, setAddPositions] = useState(false);
   const [basicChoice, setBasicChoice] = useState<boolean | null>(null);
   const allowBasic = basicChoice ?? defaults.allow_basic_over_http;
   const n = resultIds.length;
   const selected = job.results.filter((r) => resultIds.includes(r.id));
+  const positions = assignPositions(selected);
   const httpCount = selected.filter((r) => r.scheme === "http").length;
 
   const test = useTestDiscoveredCredentials(job.id);
@@ -363,6 +362,9 @@ function RegisterDialog({
         group_ids: groupIds,
         monitoring_enabled: monitoring,
         allow_basic_over_http: allowBasic,
+        ...(addPositions && {
+          name_suffixes: Object.fromEntries(positions.flatMap((p) => (p.position ? [[p.device.id, p.position]] : []))),
+        }),
       },
       {
         onSuccess: (out) => {
@@ -470,6 +472,24 @@ function RegisterDialog({
           {testTask.data?.status === "failed" && <Alert>{testTask.data.error_message ?? "The test failed."}</Alert>}
           {testResult && <CredentialResults result={testResult} />}
         </fieldset>
+        <div className="flex flex-col gap-2">
+          <label className="flex items-start gap-2 text-slate-300">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={addPositions}
+              onChange={(e) => setAddPositions(e.target.checked)}
+            />
+            <span>
+              Add crane position names
+              <span className="block text-xs text-slate-500">
+                Appends a position to each camera's name, in IP address order: the first is {POSITION_NAMES[0]}, the{" "}
+                {POSITION_NAMES.length}th is {POSITION_NAMES[POSITION_NAMES.length - 1]}.
+              </span>
+            </span>
+          </label>
+          {addPositions && <PositionPreview positions={positions} />}
+        </div>
         <MultiPick
           legend="Groups"
           options={groupTree(groups.data ?? []).map((g) => ({ id: g.id, label: g.name, depth: g.depth }))}
@@ -493,6 +513,34 @@ function RegisterDialog({
         </DialogFooter>
       </form>
     </Dialog>
+  );
+}
+
+function PositionPreview({ positions }: { positions: ReturnType<typeof assignPositions<DiscoveredDevice>> }) {
+  const n = positions.length;
+  const total = POSITION_NAMES.length;
+  return (
+    <div role="region" aria-label="Position names" className="rounded border border-slate-700 p-3">
+      {n < total && (
+        <p className="mb-2 text-yellow-300">
+          {n} of {total} positions used. If a camera is missing from the selection, every name after it is wrong.
+        </p>
+      )}
+      {n > total && (
+        <p className="mb-2 text-yellow-300">
+          Only the first {total} cameras get a position; the other {n - total} keep their normal name.
+        </p>
+      )}
+      <ol className="flex flex-col gap-1">
+        {positions.map(({ device, position }, i) => (
+          <li key={device.id} className="flex gap-2">
+            <span className="w-6 shrink-0 text-right text-slate-500">{i + 1}.</span>
+            <span className="w-32 shrink-0 font-mono">{device.ip}</span>
+            <span className={position ? "" : "text-slate-500"}>{position ?? "Normal name"}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

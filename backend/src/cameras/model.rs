@@ -319,6 +319,15 @@ pub fn auto_name(device: &crate::providers::DeviceInfo) -> Option<String> {
     Some(name.chars().take(MAX_NAME_LEN).collect())
 }
 
+/// `base` with ` - suffix` appended. A long base is shortened so the suffix,
+/// which tells the cameras apart, always survives.
+pub fn name_with_suffix(base: &str, suffix: &str) -> String {
+    const SEPARATOR: &str = " - ";
+    let room = MAX_NAME_LEN.saturating_sub(SEPARATOR.len() + suffix.chars().count());
+    let base: String = base.chars().take(room).collect();
+    format!("{}{SEPARATOR}{suffix}", base.trim_end())
+}
+
 /// What lists show for a camera that has no name yet.
 pub fn address_label(host: &str, port: u16, scheme: Scheme) -> String {
     if port == scheme.default_port() {
@@ -387,6 +396,14 @@ pub fn normalize_fingerprint(input: &str) -> Result<String, ValidationError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn name_suffixes_survive_long_names() {
+        assert_eq!(name_with_suffix("Cam 1", "Boomtip"), "Cam 1 - Boomtip");
+        let long = name_with_suffix(&"é".repeat(MAX_NAME_LEN), "Lashing Platform Right");
+        assert_eq!(long.chars().count(), MAX_NAME_LEN);
+        assert!(long.ends_with("é - Lashing Platform Right"));
+    }
 
     #[test]
     fn hosts() {

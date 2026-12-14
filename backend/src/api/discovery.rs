@@ -1,6 +1,8 @@
 //! Camera discovery (SPEC §5). Admin only. Scans run as `discovery` tasks;
 //! results are registered only when an admin approves them.
 
+use std::collections::HashMap;
+
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
@@ -242,6 +244,34 @@ pub struct RegisterDiscovered {
     /// HTTP (ignored for HTTPS ones). Omit to use the camera defaults setting.
     #[serde(default)]
     pub allow_basic_over_http: Option<bool>,
+    /// Text to append to a camera's own name (` - ` in between), by result id:
+    /// 1-60 characters each. Results without an entry keep their usual name.
+    #[serde(default)]
+    pub name_suffixes: HashMap<Uuid, String>,
+}
+
+/// Longest name suffix, leaving room for the camera's own name.
+const MAX_SUFFIX_LEN: usize = 60;
+
+/// Trim and check the name suffixes of a registration.
+fn validate_suffixes(body: &RegisterDiscovered) -> Result<HashMap<Uuid, String>, ApiError> {
+    body.name_suffixes
+        .iter()
+        .map(|(id, suffix)| {
+            let suffix = suffix.trim();
+            if !body.result_ids.contains(id) {
+                return Err(ApiError::BadRequest(
+                    "name suffix for a result that isn't selected".into(),
+                ));
+            }
+            if suffix.is_empty() || suffix.chars().count() > MAX_SUFFIX_LEN {
+                return Err(ApiError::BadRequest(format!(
+                    "name suffixes must be 1 to {MAX_SUFFIX_LEN} characters"
+                )));
+            }
+            Ok((*id, suffix.to_owned()))
+        })
+        .collect()
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -306,6 +336,7 @@ pub async fn register(
             "select between 1 and 500 results".into(),
         ));
     }
+    let suffixes = validate_suffixes(&body)?;
     let org = super::organization::org_error;
     groups::ensure_exist(&state.db, &body.group_ids)
         .await
@@ -354,6 +385,14 @@ pub async fn register(
             hostname: d.hostname.clone(),
             ..Default::default()
         });
+        // With a suffix the name is final, so an unnamed camera uses its address.
+        let name = match suffixes.get(&rid) {
+            Some(suffix) => {
+                let base = name.unwrap_or_else(|| cameras::address_label(&d.ip, d.port, d.scheme));
+                Some(cameras::name_with_suffix(&base, suffix))
+            }
+            None => name,
+        };
         let https = d.scheme == Scheme::Https;
         let pin = https.then(|| d.tls_fingerprint_sha256.clone()).flatten();
         let new = NewCamera {

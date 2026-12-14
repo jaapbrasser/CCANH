@@ -175,6 +175,40 @@ describe("discovery page", () => {
     );
   });
 
+  it("adds crane position names in address order, whatever the selection order", async () => {
+    detail = job("succeeded", [device(50), device(9), device(10)]);
+    let body: unknown;
+    server.use(
+      http.post("/api/v1/discovery/jobs/:id/register", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ registered: [], skipped: [] });
+      }),
+    );
+    renderApp("/cameras/discovery");
+    const panel = await screen.findByRole("region", { name: "Scan results" });
+    for (const ip of [50, 10, 9]) {
+      await userEvent.click(await within(panel).findByLabelText(`Select 192.0.2.${ip}`));
+    }
+    await userEvent.click(within(panel).getByRole("button", { name: "Register 3 selected" }));
+    const dialog = screen.getByRole("dialog", { name: "Register 3 devices" });
+    const option = within(dialog).getByRole("checkbox", { name: /Add crane position names/ });
+    expect(option).not.toBeChecked();
+    await userEvent.click(option);
+    const preview = within(dialog).getByRole("region", { name: "Position names" });
+    expect(within(preview).getAllByRole("listitem")[0]).toHaveTextContent("1.192.0.2.9Trolley Water Side");
+    expect(preview).toHaveTextContent("3 of 16 positions used");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Register 3" }));
+    await waitFor(() =>
+      expect(body).toMatchObject({
+        name_suffixes: {
+          [device(9).id]: "Trolley Water Side",
+          [device(10).id]: "Trolley Land Side",
+          [device(50).id]: "Bellow Operator Cabin",
+        },
+      }),
+    );
+  });
+
   it("tests credentials, allows Basic over HTTP and creates a group inline", async () => {
     detail = job("succeeded", [device(41), device(42, { scheme: "http", port: 80, tls_fingerprint_sha256: null })]);
     let tested: unknown;
